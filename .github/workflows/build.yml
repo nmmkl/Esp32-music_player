@@ -9,7 +9,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install platformio
-      - run: mkdir -p lib && gh repo clone pschatzmann/ESP32-A2DP lib/ESP32-A2DP -- --depth 1 --branch v1.8.8
+      - run: |
+          mkdir -p lib
+          gh repo clone pschatzmann/ESP32-A2DP lib/ESP32-A2DP -- --depth 1 --branch v1.8.8
+          gh repo clone pschatzmann/arduino-audio-tools lib/arduino-audio-tools -- --depth 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pio run
