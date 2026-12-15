@@ -1,26 +1,34 @@
-name: Build ESP32
-on: [push, workflow_dispatch]
+name: Build ESP32 Firmware
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install platformio esptool
-      - run: |
-          mkdir -p lib
-          gh repo clone pschatzmann/ESP32-A2DP lib/ESP32-A2DP -- --depth 1 --branch v1.8.8
-          gh repo clone pschatzmann/arduino-audio-tools lib/arduino-audio-tools -- --depth 1
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: pio run
-      - run: esptool.py --chip esp32 merge_bin -o music_player.ino.bin --flash_mode dio --flash_size 4MB 0x1000 .pio/build/esp32dev/bootloader.bin 0x8000 .pio/build/esp32dev/partitions.bin 0x10000 .pio/build/esp32dev/firmware.bin
-      - uses: actions/upload-artifact@v4
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build Firmware
+        run: pio run
+
+      - name: Upload Firmware Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: firmware
-          path: music_player.ino.bin
+          name: capri-music-firmware
+          path: .pio/build/esp32dev/*.bin
+          
           
           
             
