@@ -23,6 +23,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install platformio
 
+      - name: Clone Audio Libraries into lib/
+        run: |
+          mkdir -p lib
+          git clone --depth 1 https://github.com lib/ESP32-A2DP
+          git clone --depth 1 https://github.com lib/arduino-audio-tools
+
       - name: Build Firmware
         run: pio run
 
