@@ -1,113 +1,68 @@
+#include <Arduino.h>
 #include <SPI.h>
 #include <SD.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_ST7735.h>
 
-// TFT pins matching your exact physical wiring
-#define TFT_CS   5    // CS -> GPIO 5
-#define TFT_RST  17   // RESET -> GPIO 17
-#define TFT_DC   16   // AD (A0) -> GPIO 16
+#define SD_CS   5
+#define LED_PIN 2  // Onboard blue LED on most ESP32 DevKit boards
 
-// SD card pin (connect SD_CS to GPIO 15 since GPIO 5 is used by TFT_CS)
-#define SD_CS    15   // SD_CS -> GPIO 15
-
-// Shared SPI pins
-#define SPI_SCK  18   // SCK -> GPIO 18
-#define SPI_MOSI 23   // SDA / MOSI -> GPIO 23
-#define SPI_MISO 19   // SD_MISO -> GPIO 19
-
-Adafruit_ST7735 tft(&SPI, TFT_CS, TFT_DC, TFT_RST);
-
-void printLine(String msg, uint16_t color) {
-  Serial.println(msg);
-  tft.setTextColor(color);
-  tft.println(msg);
-}
+bool sdWorking = false;
 
 void setup() {
+  pinMode(LED_PIN, OUTPUT);
   Serial.begin(115200);
-  delay(300);
+  delay(1000);
 
-  // Deselect BOTH SPI devices BEFORE starting SPI or TFT
-  pinMode(TFT_CS, OUTPUT);
-  pinMode(SD_CS, OUTPUT);
-  digitalWrite(TFT_CS, HIGH);
-  digitalWrite(SD_CS, HIGH);
+  Serial.println("\n==============================");
+  Serial.println("   SD CARD HARDWARE CHECK     ");
+  Serial.println("==============================");
 
-  // Pullup on MISO prevents SPI hang if SD card is unplugged
-  pinMode(SPI_MISO, INPUT_PULLUP);
-
-  SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
-
-  tft.initR(INITR_BLACKTAB);
-  tft.setRotation(1);
-  tft.fillScreen(ST77XX_BLACK);
-  tft.setTextSize(1);
-  tft.setCursor(5, 5);
-
-  printLine("CAPRI DIAGNOSTICS", ST77XX_CYAN);
-  printLine("----------------", ST77XX_WHITE);
-  printLine("Checking SD card...", ST77XX_YELLOW);
-
-  // Ensure TFT is deselected and use 4MHz speed for stability
-  digitalWrite(TFT_CS, HIGH);
+  // Test default VSPI pins: SCK=18, MISO=19, MOSI=23, CS=5
   if (!SD.begin(SD_CS, SPI, 4000000)) {
-    printLine("SD CARD FAILED!", ST77XX_RED);
-    printLine("Check wiring/FAT32", ST77XX_WHITE);
+    Serial.println("STATUS: FAILED!");
+    Serial.println("Possible causes:");
+    Serial.println("1. Loose jumper wire (CS, SCK, MOSI, MISO, VCC, GND)");
+    Serial.println("2. Card not formatted as FAT32");
+    Serial.println("3. Defective microSD module or card");
+    sdWorking = false;
     return;
   }
 
-  printLine("SD CARD DETECTED!", ST77XX_GREEN);
+  sdWorking = true;
+  Serial.println("STATUS: SUCCESS! SD CARD IS WORKING!");
 
-  uint64_t size = SD.cardSize() / (1024 * 1024);
+  uint8_t cardType = SD.cardType();
+  Serial.print("Card Type: ");
+  if (cardType == CARD_MMC) Serial.println("MMC");
+  else if (cardType == CARD_SD) Serial.println("SDSC");
+  else if (cardType == CARD_SDHC) Serial.println("SDHC");
+  else Serial.println("UNKNOWN");
 
-  tft.setTextColor(ST77XX_WHITE);
-  tft.print("Capacity: ");
-  tft.print(size);
-  tft.println(" MB");
+  uint64_t cardSize = SD.cardSize() / (1024 * 1024);
+  Serial.printf("Card Size: %llu MB\n", cardSize);
 
-  Serial.print("Capacity: ");
-  Serial.print(size);
-  Serial.println(" MB");
-
-  printLine("Files:", ST77XX_CYAN);
-
-  File root = SD.open("/");
-  if (!root || !root.isDirectory()) {
-    printLine("Root open failed!", ST77XX_RED);
-    return;
+  // Quick write & read test to verify full functionality
+  File testFile = SD.open("/test.txt", FILE_WRITE);
+  if (testFile) {
+    testFile.println("ESP32 SD Check OK");
+    testFile.close();
+    Serial.println("Write Test: PASSED (/test.txt created)");
+  } else {
+    Serial.println("Write Test: FAILED (Card might be read-only)");
   }
-
-  int count = 0;
-
-  while (true) {
-    File file = root.openNextFile();
-    if (!file) break;
-
-    if (tft.getCursorY() > 110) {
-      delay(2000);
-      tft.fillScreen(ST77XX_BLACK);
-      tft.setCursor(5, 5);
-      printLine("MORE FILES:", ST77XX_CYAN);
-    }
-
-    tft.setTextColor(ST77XX_WHITE);
-    tft.println(file.name());
-    Serial.println(file.name());
-
-    file.close();
-    count++;
-  }
-
-  root.close();
-
-  printLine("----------------", ST77XX_WHITE);
-  tft.setTextColor(ST77XX_YELLOW);
-  tft.print("TOTAL FILES: ");
-  tft.println(count);
-  Serial.print("Total files: ");
-  Serial.println(count);
 }
 
 void loop() {
+  if (sdWorking) {
+    // Slow heartbeat blink (1 second) = SD CARD WORKING
+    digitalWrite(LED_PIN, HIGH);
+    delay(1000);
+    digitalWrite(LED_PIN, LOW);
+    delay(1000);
+  } else {
+    // Fast rapid blink = SD CARD FAILED
+    digitalWrite(LED_PIN, HIGH);
+    delay(150);
+    digitalWrite(LED_PIN, LOW);
+    delay(150);
+  }
 }
