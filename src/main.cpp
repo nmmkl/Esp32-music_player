@@ -1,68 +1,65 @@
 #include <Arduino.h>
 #include <SPI.h>
-#include <SD.h>
 
 #define SD_CS   5
-#define LED_PIN 2  // Onboard blue LED on most ESP32 DevKit boards
-
-bool sdWorking = false;
+#define SD_SCK  18
+#define SD_MISO 19
+#define SD_MOSI 23
+#define LED_PIN 2
 
 void setup() {
   pinMode(LED_PIN, OUTPUT);
   Serial.begin(115200);
   delay(1000);
 
-  Serial.println("\n==============================");
-  Serial.println("   SD CARD HARDWARE CHECK     ");
-  Serial.println("==============================");
+  Serial.println("\n=========================================");
+  Serial.println("   MICROSD MODULE ELECTRICAL DIAGNOSTIC  ");
+  Serial.println("=========================================");
 
-  // Test default VSPI pins: SCK=18, MISO=19, MOSI=23, CS=5
-  if (!SD.begin(SD_CS, SPI, 4000000)) {
-    Serial.println("STATUS: FAILED!");
-    Serial.println("Possible causes:");
-    Serial.println("1. Loose jumper wire (CS, SCK, MOSI, MISO, VCC, GND)");
-    Serial.println("2. Card not formatted as FAT32");
-    Serial.println("3. Defective microSD module or card");
-    sdWorking = false;
-    return;
-  }
+  // 1. Check MISO resting state (tests if module level-shifter is powered & alive)
+  pinMode(SD_MISO, INPUT_PULLDOWN);
+  delay(50);
+  int misoPullDown = digitalRead(SD_MISO);
 
-  sdWorking = true;
-  Serial.println("STATUS: SUCCESS! SD CARD IS WORKING!");
+  pinMode(SD_MISO, INPUT_PULLUP);
+  delay(50);
+  int misoPullUp = digitalRead(SD_MISO);
 
-  uint8_t cardType = SD.cardType();
-  Serial.print("Card Type: ");
-  if (cardType == CARD_MMC) Serial.println("MMC");
-  else if (cardType == CARD_SD) Serial.println("SDSC");
-  else if (cardType == CARD_SDHC) Serial.println("SDHC");
-  else Serial.println("UNKNOWN");
+  Serial.printf("1. MISO Line State -> With PullDown: %d | With PullUp: %d\n", misoPullDown, misoPullUp);
 
-  uint64_t cardSize = SD.cardSize() / (1024 * 1024);
-  Serial.printf("Card Size: %llu MB\n", cardSize);
-
-  // Quick write & read test to verify full functionality
-  File testFile = SD.open("/test.txt", FILE_WRITE);
-  if (testFile) {
-    testFile.println("ESP32 SD Check OK");
-    testFile.close();
-    Serial.println("Write Test: PASSED (/test.txt created)");
+  if (misoPullDown == 1 && misoPullUp == 1) {
+    Serial.println("   [OK] Module level-shifter is powered and actively driving MISO HIGH!");
+  } else if (misoPullDown == 0 && misoPullUp == 1) {
+    Serial.println("   [WARNING] MISO is floating! Check VCC/GND power or MISO wire.");
   } else {
-    Serial.println("Write Test: FAILED (Card might be read-only)");
+    Serial.println("   [FAULT] MISO is shorted to GND! Check for solder bridges.");
   }
+
+  // 2. Test SPI Clock & Data pulse without a card
+  pinMode(SD_CS, OUTPUT);
+  digitalWrite(SD_CS, LOW);
+  SPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS);
+  SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+
+  uint8_t response = SPI.transfer(0xFF);
+  SPI.endTransaction();
+  digitalWrite(SD_CS, HIGH);
+
+  Serial.printf("2. Empty Slot SPI Response: 0x%02X\n", response);
+  if (response == 0xFF) {
+    Serial.println("   [OK] Bus idle state is 0xFF (Normal for an empty SD slot).");
+  } else if (response == 0x00) {
+    Serial.println("   [FAULT] Bus stuck at 0x00 (Short circuit or dead level-shifter).");
+  } else {
+    Serial.println("   [WARNING] Noisy response—check loose jumper wires.");
+  }
+
+  Serial.println("=========================================");
 }
 
 void loop() {
-  if (sdWorking) {
-    // Slow heartbeat blink (1 second) = SD CARD WORKING
-    digitalWrite(LED_PIN, HIGH);
-    delay(1000);
-    digitalWrite(LED_PIN, LOW);
-    delay(1000);
-  } else {
-    // Fast rapid blink = SD CARD FAILED
-    digitalWrite(LED_PIN, HIGH);
-    delay(150);
-    digitalWrite(LED_PIN, LOW);
-    delay(150);
-  }
+  digitalWrite(LED_PIN, HIGH);
+  delay(500);
+  digitalWrite(LED_PIN, LOW);
+  delay(500);
 }
