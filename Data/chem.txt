@@ -1,0 +1,38 @@
+CHEMISTRY: ATOMS
+
+1. INTRODUCTION
+An atom is the smallest unit of matter that retains the chemical properties of an element. Everything around us, including solids, liquids, and gases, is made of atoms.
+
+2. SUBATOMIC PARTICLES
+Atoms are made of three main smaller particles:
+Protons: Positively charged (+) particles found inside the central nucleus.
+Neutrons: Neutral (0 charge) particles also found inside the nucleus.
+Electrons: Negatively charged (-) particles moving around the nucleus in energy levels or shells.
+
+3. KEY DEFINITIONS
+Nucleus: The dense central core of an atom containing protons and neutrons. It holds almost all of the atoms mass.
+Atomic Number (Z): The number of protons in the nucleus of an atom. It identifies the element (for example, Carbon always has 6 protons).
+Mass Number (A): The total number of protons and neutrons in an atom. Mass Number = Protons + Neutrons.
+Isotopes: Atoms of the same element that have the same atomic number (protons) but different mass numbers (different numbers of neutrons).
+Molecule: Two or more atoms bonded together chemically (e.g., H2O or O2).
+
+4. ELECTRON SHELLS
+Electrons are arranged in shells around the nucleus (K, L, M, N).
+The maximum number of electrons in a shell is given by the formula 2n^2, where n is the shell number.
+K shell (n=1): maximum 2 electrons.
+L shell (n=2): maximum 8 electrons.
+M shell (n=3): maximum 18 electrons.
+
+5. PRACTICE EXERCISES
+1. What are the three main subatomic particles and their charges?
+2. Where are protons and neutrons located in an atom?
+3. How is mass number calculated?
+4. If an atom has 8 protons and 8 neutrons, what is its atomic number and mass number?
+5. What are isotopes?
+
+6. ANSWER KEY
+1. Protons (+), Neutrons (neutral/0), and Electrons (-).
+2. Inside the nucleus.
+3. By adding the number of protons and neutrons.
+4. Atomic number is 8 (Oxygen), and mass number is 16.
+5. Atoms of the same element with the same number of protons but different numbers of neutrons.

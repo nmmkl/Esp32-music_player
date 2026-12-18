@@ -1,0 +1,36 @@
+COMPUTER SCIENCE: INFORMATION TECHNOLOGY (IT)
+
+1. INTRODUCTION
+Information Technology (IT) is the use of computers, storage, networking, and other physical devices and software to create, process, store, secure, and exchange all forms of electronic data.
+
+2. MAIN COMPONENTS OF IT
+Hardware: The physical parts of a computer system you can touch. Examples: CPU, monitor, keyboard, mouse, hard drive, RAM.
+Software: Programs and instructions that tell hardware what to do. Includes System Software (Windows, Linux, Android) and Application Software (web browsers, word processors).
+Networks: Systems that connect computers together to share data and resources. Examples: LAN (Local Area Network) and the Internet.
+Data: Raw facts and figures that are processed by computers to produce useful information.
+
+3. IMPORTANT IT CONCEPTS
+Input-Process-Output (IPO) Cycle: Data is entered (Input), worked on by the CPU (Process), and shown as results (Output).
+Cloud Computing: Storing and accessing data and programs over the internet instead of your computer hard drive.
+Cybersecurity: Protecting computers, servers, networks, and data from malicious attacks, viruses, and unauthorized access.
+Database: An organized collection of structured data stored electronically for easy searching and updating.
+
+4. APPLICATIONS OF IT
+Education: Online classes, e-books, digital libraries.
+Healthcare: Electronic medical records, diagnostic machines, telemedicine.
+Banking: ATMs, online banking, digital payments.
+Communication: Email, video calls, instant messaging, social media.
+
+5. PRACTICE EXERCISES
+1. What is the difference between hardware and software?
+2. What does IPO stand for?
+3. Give two examples of system software.
+4. What is cloud computing?
+5. Why is cybersecurity important?
+
+6. ANSWER KEY
+1. Hardware consists of physical parts; software consists of programs and instructions.
+2. Input, Process, Output.
+3. Windows, Linux, or Android.
+4. Storing and using data and programs over the internet rather than locally.
+5. To protect systems and personal data from hackers, viruses, and theft.
