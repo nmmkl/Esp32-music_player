@@ -1,9 +1,7 @@
-name: Build ESP32 Firmware
+name: Build ESP32 SD Test Firmware
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
     branches: [ main, master ]
   workflow_dispatch:
 
@@ -20,32 +18,21 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Cache PlatformIO
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/pip
-            ~/.platformio/.cache
-          key: ${{ runner.os }}-pio-${{ hashFiles('**/platformio.ini') }}
-          restore-keys: |
-            ${{ runner.os }}-pio-
-
       - name: Install PlatformIO
-        run: pip install -U platformio
+        run: pip install platformio
 
-      - name: Build firmware
+      - name: Build Firmware
         run: pio run
 
-      - name: Collect binaries
+      - name: Package Binaries
         run: |
           mkdir -p release_bins
-          cp .pio/build/esp32dev/bootloader.bin release_bins/
-          cp .pio/build/esp32dev/partitions.bin release_bins/
-          cp .pio/build/esp32dev/firmware.bin release_bins/
+          cp .pio/build/esp32dev/bootloader.bin release_bins/bootloader.bin
+          cp .pio/build/esp32dev/partitions.bin release_bins/partitions.bin
+          cp .pio/build/esp32dev/firmware.bin release_bins/firmware.bin
 
-      - name: Upload firmware binaries
+      - name: Upload Firmware Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: capri-diagnostics-firmware
-          path: release_bins/*.bin
-          
+          name: esp32-sd-test-bins
+          path: release_bins/
