@@ -1,38 +1,33 @@
-name: Build ESP32 SD Test Firmware
+name: Build ESP32 firmware
 
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install PlatformIO
         run: pip install platformio
 
-      - name: Build Firmware
+      - name: Build firmware
         run: pio run
 
-      - name: Package Binaries
-        run: |
-          mkdir -p release_bins
-          cp .pio/build/esp32dev/bootloader.bin release_bins/bootloader.bin
-          cp .pio/build/esp32dev/partitions.bin release_bins/partitions.bin
-          cp .pio/build/esp32dev/firmware.bin release_bins/firmware.bin
+      - name: Build filesystem image (everything inside /data)
+        run: pio run -t buildfs
 
-      - name: Upload Firmware Artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: esp32-sd-test-bins
-          path: release_bins/
+          name: esp32-binaries
+          path: |
+            .pio/build/esp32dev/bootloader.bin
+            .pio/build/esp32dev/partitions.bin
+            .pio/build/esp32dev/firmware.bin
+            .pio/build/esp32dev/littlefs.bin
