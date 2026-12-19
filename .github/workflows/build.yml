@@ -33,17 +33,32 @@ jobs:
       - name: Build firmware
         run: pio run
 
-      - name: Build LittleFS image (data folder)
-        if: ${{ hashFiles('data/**') != '' }}
+      - name: Check data folder
+        run: |
+          if [ ! -d Data ] || [ -z "$(find Data -type f ! -name '.gitkeep' | head -1)" ]; then
+            echo "::error::The data/ folder is missing or empty in the repo. Put your .mp3 and .txt files in a folder named exactly Data (capital D, next to platformio.ini), commit and push it."
+            exit 1
+          fi
+          echo "Files going into littlefs.bin:"
+          find Data -type f -exec ls -l {} \;
+
+      - name: Build LittleFS image
         run: pio run -t buildfs
+
+      - name: Collect output files
+        run: |
+          ls -l .pio/build/esp32dev/
+          mkdir -p dist
+          cp .pio/build/esp32dev/firmware.bin .pio/build/esp32dev/bootloader.bin .pio/build/esp32dev/partitions.bin dist/
+          IMG=$(find .pio/build -maxdepth 2 \( -name 'littlefs.bin' -o -name 'spiffs.bin' \) | head -1)
+          if [ -z "$IMG" ]; then echo "::error::littlefs.bin was not created"; exit 1; fi
+          cp "$IMG" dist/littlefs.bin
+          ls -l dist/
 
       - name: Upload build files
         uses: actions/upload-artifact@v4
         with:
           name: science-assistant-firmware
-          path: |
-            .pio/build/esp32dev/firmware.bin
-            .pio/build/esp32dev/littlefs.bin
-            .pio/build/esp32dev/bootloader.bin
-            .pio/build/esp32dev/partitions.bin
-          if-no-files-found: warn
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
