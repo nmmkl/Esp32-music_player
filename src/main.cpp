@@ -57,7 +57,7 @@ void ctext(const String &s, int y, int size, uint16_t col) {
 }
 
 // ---------- buttons ----------
-enum { UP, DN, OK, BK };
+enum { UP, DN, SEL, BK };
 const uint8_t PINS[4] = {PIN_UP, PIN_DOWN, PIN_OK, PIN_BACK};
 struct Btn {
   bool st = false, ev = false, rel = false;
@@ -75,7 +75,7 @@ void scan() {
       b[i].st = r;
       if (r) { b[i].ev = true; b[i].t = n; b[i].lastRep = n; }
       else   { b[i].rel = true; b[i].hold = n - b[i].t; }
-    } else if (r && (i == UP || i == DN || (i == OK && repeatOK)) && n - b[i].t > 350 && n - b[i].lastRep > 110) {
+    } else if (r && (i == UP || i == DN || (i == SEL && repeatOK)) && n - b[i].t > 350 && n - b[i].lastRep > 110) {
       b[i].ev = true;               // auto-repeat when UP/DOWN is held
       b[i].lastRep = n;
     }
@@ -125,7 +125,7 @@ int runMenu(const char *title, const char *const *items, int n, int rowH, bool v
     audioTick();
     if (pressed(UP)) { sel = (sel + n - 1) % n; redraw = true; if (voice) audioPlay("/select" + String(sel + 1) + ".mp3"); }
     if (pressed(DN)) { sel = (sel + 1) % n;     redraw = true; if (voice) audioPlay("/select" + String(sel + 1) + ".mp3"); }
-    if (pressed(OK)) return sel;
+    if (pressed(SEL)) return sel;
     if (pressed(BK)) return -1;
     if (sel < top) top = sel;
     if (sel >= top + vis) top = sel - vis + 1;
@@ -209,7 +209,7 @@ void viewText(const String &title, const String &base) {
     int maxTop = max(0, (int)lines.size() - VIS);
     if (pressed(UP) && top > 0) { top--; redraw = true; }
     if (pressed(DN) && top < maxTop) { top++; redraw = true; }
-    if (pressed(OK)) audioPlay("/" + base + ".mp3");   // replay
+    if (pressed(SEL)) audioPlay("/" + base + ".mp3");   // replay
     if (pressed(BK)) { audioStop(); return; }
     if (redraw) {
       cv->fillScreen(C_BG);
@@ -294,12 +294,12 @@ void screenCalc() {
     scan();
     audioTick();
 
-    if (b[OK].st && !longFired && !done && millis() - b[OK].t >= 1000) {   // long press
+    if (b[SEL].st && !longFired && !done && millis() - b[SEL].t >= 1000) {   // long press
       longFired = true;
       calculate();
       redraw = true;
     }
-    if (released(OK)) {
+    if (released(SEL)) {
       if (longFired) longFired = false;
       else {
         if (done) reset();
@@ -392,7 +392,7 @@ bool gameOverScreen(const char *key, int score) {
   clearEvents();
   while (true) {
     scan();
-    if (pressed(OK)) return true;
+    if (pressed(SEL)) return true;
     if (pressed(BK)) return false;
     delay(5);
   }
@@ -472,7 +472,7 @@ void tetrisRun() {
       scan();
       if (b[BK].st && millis() - b[BK].t >= 600) return;                         // hold BACK = quit
       if (released(BK) && b[BK].hold < 600 && !tCollide(pc, px - 1, py)) px--;   // BACK tap = left
-      if (pressed(OK) && !tCollide(pc, px + 1, py)) px++;                        // SELECT = right
+      if (pressed(SEL) && !tCollide(pc, px + 1, py)) px++;                        // SELECT = right
       if (pressed(UP)) tRotate();                                                // UP = rotate
       uint32_t interval = max(90, 650 - (level - 1) * 55);
       if (b[DN].st) interval = 45;                                               // DOWN = soft drop
@@ -550,7 +550,7 @@ void gameFlappy() {
       scan();
       frame++;
       if (pressed(BK)) return;
-      if (pressed(UP) || pressed(OK)) { started = true; vy = -3.7; }
+      if (pressed(UP) || pressed(SEL)) { started = true; vy = -3.7; }
       if (started) {
         vy += 0.38;
         if (vy > 6) vy = 6;
@@ -585,5 +585,78 @@ void gameFlappy() {
       cv->fillRoundRect(BX, iy, BW, BH, 3, RGB(255, 220, 0));
       cv->fillRect(BX + 7, iy + 1, 3, 3, RGB(255, 255, 255));
       cv->fillRect(BX + 8, iy + 2, 1, 1, RGB(0, 0, 0));
-      cv->fillRect(BX + 9, iy + 5, 4, 2, RGB(240, 90, 30));
-   
+      cv->fillRect(BX + 9, iy + 5, 4, 2, RGB(240, 90,
+      ctext(String(score), 8, 2, RGB(255, 255, 255));
+      if (!started) ctext("UP / OK = flap", 100, 1, RGB(255, 255, 255));
+      push();
+      waitFrame(fs);
+    }
+    if (!gameOverScreen("flappy", score)) return;
+  }
+}
+
+// ======================= SCREENS =======================
+const int NSUBJ = 9;
+const char *SUBJ_NAME[NSUBJ] = {"Physics", "Chemistry", "Biology", "Maths", "Computer", "History", "Geography", "Economics", "Civics"};
+const char *SUBJ_FILE[NSUBJ] = {"phy", "chem", "bio", "maths", "comp", "his", "geo", "eco", "civics"};
+
+void screenStudy() {
+  while (true) {
+    int s = runMenu("STUDY", SUBJ_NAME, NSUBJ, 17, false);
+    if (s < 0) return;
+    viewText(SUBJ_NAME[s], SUBJ_FILE[s]);
+  }
+}
+
+void screenGames() {
+  const char *g[2] = {"Flappy", "Tetris"};
+  while (true) {
+    int s = runMenu("FUN", g, 2, 30, false);
+    if (s < 0) return;
+    if (s == 0) gameFlappy();
+    if (s == 1) gameTetris();
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  for (int i = 0; i < 4; i++) pinMode(PINS[i], INPUT_PULLUP);
+
+  tft.initR(INITR_BLACKTAB);    // if the picture is shifted/wrong colours try INITR_GREENTAB or INITR_REDTAB
+  tft.setRotation(0);
+  cv = new GFXcanvas16(W, H);
+
+  aout = new AudioOutputI2S(0, AudioOutputI2S::INTERNAL_DAC);
+  aout->SetOutputModeMono(true);
+  aout->SetGain(0.6);           // volume 0.0 - 4.0
+  mp3 = new AudioGeneratorMP3();
+
+  randomSeed(esp_random());
+
+  cv->fillScreen(C_BG);
+  ctext("SCIENCE", 50, 2, C_HL);
+  ctext("ASSISTANT", 72, 2, C_HL);
+  ctext("offline & smart", 100, 1, C_DIM);
+  push();
+
+  if (!LittleFS.begin(false)) {
+    cv->fillScreen(C_BG);
+    ctext("FILE SYSTEM ERROR", 60, 1, C_RED);
+    ctext("flash littlefs.bin", 76, 1, C_TXT);
+    push();
+    while (true) delay(1000);
+  }
+  delay(1200);
+}
+
+void loop() {
+  const char *mm[4] = {"Intro", "Calc", "Study", "Fun"};
+  int s = runMenu("SCIENCE ASSISTANT", mm, 4, 30, true);
+  audioStop();
+  switch (s) {
+    case 0: viewText("INTRODUCTION", "intro"); break;
+    case 1: screenCalc(); break;
+    case 2: screenStudy(); break;
+    case 3: screenGames(); break;
+  }
+}
