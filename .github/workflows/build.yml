@@ -14,13 +14,21 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Shrink audio files
+        run: |
+          cd Data
+          for f in *.mp3; do
+            ffmpeg -y -loglevel error -i "$f" -ac 1 -ar 22050 -b:a 24k "tmp_$f" && mv "tmp_$f" "$f"
+          done
+          du -sh .
+
       - name: Install PlatformIO
         run: pip install platformio
 
       - name: Build firmware
         run: pio run
 
-      - name: Build filesystem image (everything inside /data)
+      - name: Build filesystem image
         run: pio run -t buildfs
 
       - uses: actions/upload-artifact@v4
