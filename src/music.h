@@ -13,7 +13,8 @@ String musicDir = "/music";
 bool sdMount() {
   if (sdReady) return true;
   digitalWrite(TFT_CS, HIGH);
-  sdReady = SD.begin(SD_CS, SPI, 4000000);
+  sdReady = SD.begin(SD_CS, SPI, 16000000);        // fast: songs start sooner
+  if (!sdReady) { SD.end(); sdReady = SD.begin(SD_CS, SPI, 4000000); }   // slow fallback for long wires
   return sdReady;
 }
 
@@ -58,12 +59,31 @@ void musicStop() {
 
 // startPos lets us resume after a pause
 bool musicStart(int idx, uint32_t startPos = 0) {
+  uint32_t tStart = millis();
   musicStop();
   String path = musicDir + "/" + songs[idx];
+  Serial.printf("MUSIC: opening %s  (free heap %u, largest block %u)\n", path.c_str(),
+                (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+  if (!SD.exists(path)) { Serial.println("MUSIC: file not found"); return false; }
   src = new AudioFileSourceFS(SD, path.c_str());
-  if (startPos) src->seek(startPos, SEEK_SET);
-  mbuf = new AudioFileSourceBuffer(src, 16384);
-  if (!mp3->begin(mbuf, aout)) { musicStop(); return false; }
+  if (startPos) {
+    src->seek(startPos, SEEK_SET);
+  } else {
+    // jump straight over the ID3 tag (cover art can be megabytes), instead of reading through it
+    uint8_t h[10] = {0};
+    src->read(h, 10);
+    uint32_t off = 0;
+    if (h[0] == 'I' && h[1] == 'D' && h[2] == '3') {
+      off = 10 + (((uint32_t)(h[6] & 0x7F) << 21) | ((uint32_t)(h[7] & 0x7F) << 14) |
+                  ((uint32_t)(h[8] & 0x7F) << 7) | (h[9] & 0x7F));
+      if (h[5] & 0x10) off += 10;                 // footer present
+    }
+    src->seek(off, SEEK_SET);
+  }
+  // read straight from the SD card, no extra buffer (a 128 kbps song needs only 16 KB/s)
+  bool okBegin = mp3->begin(src, aout);
+  if (!okBegin) { Serial.println("MUSIC: decoder begin() failed"); musicStop(); return false; }
+  Serial.printf("MUSIC: decoder ready after %u ms, file size %u bytes\n", (unsigned)(millis() - tStart), (unsigned)src->getSize());
   return true;
 }
 
@@ -80,6 +100,8 @@ void musicPlayer(int idx) {
   uint32_t t0 = millis(), pauseAt = 0, pausePos = 0, lastSec = 0;
   bool ok = musicStart(idx);
   clearEvents();
+  // OK is still held down from picking the song: ignore its release, or the song pauses at once
+  bool skipRelease = b[SEL].st;
 
   auto nextSong = [&]() {
     idx = (idx + 1) % N;
@@ -101,8 +123,15 @@ void musicPlayer(int idx) {
 
   while (true) {
     scan();
+    if (pressed(BK)) break;                                          // BACK is checked first, always works
     if (!paused && ok) {
-      if (!mp3->isRunning() || !mp3->loop()) nextSong();            // song ended -> next one
+      if (!mp3->isRunning() || !mp3->loop()) {
+        if (millis() - t0 < 1500) {                                  // died right away = bad file, do not skip in a loop
+          Serial.println("MUSIC: decoder stopped early (file not supported?)");
+          musicStop();
+          ok = false; redraw = true;
+        } else nextSong();                                           // song ended -> next one
+      }
     }
     if (pressed(UP)) {
       setVol(gVol + 0.1f);
@@ -113,12 +142,13 @@ void musicPlayer(int idx) {
       drawVol(); pushBand(96, 14);
     }
     pressed(SEL);                                                    // discard press event, we use hold/release
-    if (b[SEL].st && !longDone && millis() - b[SEL].t >= 700) {     // hold = next song
+    if (b[SEL].st && !skipRelease && !longDone && millis() - b[SEL].t >= 700) {     // hold = next song
       longDone = true;
       nextSong();
     }
     if (released(SEL)) {
-      if (longDone) longDone = false;
+      if (skipRelease) skipRelease = false;
+      else if (longDone) longDone = false;
       else if (ok) {                                                 // tap = pause / resume
         paused = !paused;
         if (paused) {
